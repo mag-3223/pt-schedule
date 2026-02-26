@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PTスケジュール × Googleカレンダー</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=DM+Mono:wght@400;500&display=swap');
+  :root {
+    --bg: #f7f5f0; --surface: #ffffff; --surface2: #f0ede8; --border: #e0dbd2;
+    --text: #1a1814; --muted: #8a8178; --accent: #e8681a; --accent2: #2563eb;
+    --green: #16a34a; --red: #dc2626; --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Zen Kaku Gothic New', sans-serif; min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 2px solid var(--accent); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; box-shadow: var(--shadow); }
+  .logo { font-size: 18px; font-weight: 900; color: var(--accent); letter-spacing: -0.5px; }
+  .logo span { color: var(--text); }
+  .auth-area { display: flex; align-items: center; gap: 10px; }
+  .auth-status { font-size: 12px; color: var(--muted); }
+  .auth-status.ok { color: var(--green); font-weight: 700; }
+  .sign-btn { padding: 8px 16px; font-size: 13px; font-weight: 700; border-radius: 6px; border: 2px solid var(--accent2); background: var(--accent2); color: #fff; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .sign-btn:hover { opacity: 0.85; }
+  .sign-out-btn { padding: 6px 12px; font-size: 12px; font-weight: 700; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .sign-out-btn:hover { border-color: var(--red); color: var(--red); }
+  .container { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+  .rules-bar { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; gap: 20px; flex-wrap: wrap; box-shadow: var(--shadow); }
+  .rule-item { font-size: 12px; color: var(--muted); }
+  .rule-item strong { color: var(--accent); font-size: 13px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .card-title { font-size: 13px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-row-3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; letter-spacing: 0.5px; text-transform: uppercase; }
+  input, select { width: 100%; background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); border-radius: 7px; padding: 9px 11px; font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus { border-color: var(--accent); background: #fff; }
+  .add-btn { width: 100%; padding: 12px; font-size: 14px; font-weight: 900; border-radius: 8px; border: none; background: var(--accent); color: #fff; cursor: pointer; font-family: inherit; transition: all 0.15s; letter-spacing: 0.5px; }
+  .add-btn:hover { background: #c9571a; }
+  .add-btn:disabled { background: var(--muted); cursor: not-allowed; }
+  .result-box { border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 13px; font-weight: 700; display: none; line-height: 1.5; white-space: pre-line; }
+  .result-box.ok { background: #f0fdf4; border: 1.5px solid #86efac; color: var(--green); }
+  .result-box.ng { background: #fef2f2; border: 1.5px solid #fca5a5; color: var(--red); }
+  .result-box.info { background: #eff6ff; border: 1.5px solid #93c5fd; color: var(--accent2); }
+  .day-check { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .day-check input[type="date"] { flex: 1; min-width: 160px; }
+  .check-btn { padding: 9px 16px; font-size: 13px; font-weight: 700; border-radius: 7px; border: 1.5px solid var(--accent2); background: #fff; color: var(--accent2); cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; }
+  .check-btn:hover { background: var(--accent2); color: #fff; }
+  .schedule-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .sch-item { background: var(--surface2); border-radius: 7px; padding: 9px 12px; display: flex; align-items: center; gap: 10px; border-left: 3px solid var(--accent); font-size: 13px; }
+  .sch-time { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); min-width: 110px; }
+  .sch-name { font-weight: 700; }
+  .count-badge { display: inline-block; background: var(--accent); color: #fff; border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 700; margin-left: 8px; }
+  .count-badge.full { background: var(--red); }
+  .block-btn-add { width: 100%; padding: 12px; font-size: 14px; font-weight: 900; border-radius: 8px; border: 2px solid var(--accent2); background: #fff; color: var(--accent2); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .block-btn-add:hover { background: var(--accent2); color: #fff; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .login-required { text-align: center; padding: 40px 20px; background: var(--surface); border-radius: 12px; border: 2px dashed var(--border); }
+  .login-required h2 { font-size: 18px; margin-bottom: 8px; }
+  .login-required p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">💪 PT<span>スケジュール</span></div>
+  <div class="auth-area">
+    <span class="auth-status" id="authStatus">未ログイン</span>
+    <button class="sign-btn" id="signInBtn" onclick="signIn()">Googleでログイン</button>
+    <button class="sign-out-btn" id="signOutBtn" onclick="signOut()" style="display:none">ログアウト</button>
+  </div>
+</header>
+<div class="container">
+  <div class="rules-bar">
+    <div class="rule-item">📅 <strong>1日最大4件</strong></div>
+    <div class="rule-item">💪 <strong>トレーニング 1.5時間/日</strong></div>
+    <div class="rule-item">🍱 <strong>ランチ 1時間/日</strong></div>
+    <div class="rule-item">⚠️ 重複・件数オーバーは自動ブロック</div>
+  </div>
+  <div class="login-required" id="loginRequired">
+    <h2>Googleカレンダーと連携する</h2>
+    <p>「Googleでログイン」ボタンを押してカレンダーへのアクセスを許可してください</p>
+    <button class="sign-btn" onclick="signIn()" style="display:inline-block;width:auto">Googleでログイン</button>
+  </div>
+  <div id="mainContent" style="display:none">
+    <div class="card">
+      <div class="card-title">📋 その日の予定を確認</div>
+      <div class="day-check">
+        <input type="date" id="checkDate">
+        <button class="check-btn" onclick="checkDay()">空き確認</button>
+      </div>
+      <div id="dayResult"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🟠 クライアント予約をGoogleカレンダーに追加</div>
+      <div class="form-row-3">
+        <div class="form-group" style="margin-bottom:0"><label>お客様名</label><input type="text" id="clientName" placeholder="例：田中さん"></div>
+        <div class="form-group" style="margin-bottom:0"><label>メモ（任意）</label><input type="text" id="clientMemo" placeholder="例：残3"></div>
+        <div></div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="form-row">
+        <div class="form-group" style="margin-bottom:0"><label>日付</label><input type="date" id="clientDate"></div>
+        <div></div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="form-row">
+        <div class="form-group" style="margin-bottom:0"><label>開始時間</label><input type="time" id="clientStart" step="1800"></div>
+        <div class="form-group" style="margin-bottom:0"><label>終了時間</label><input type="time" id="clientEnd" step="1800"></div>
+      </div>
+      <div style="height:14px"></div>
+      <button class="add-btn" id="addClientBtn" onclick="addClientEvent()">Googleカレンダーに追加</button>
+      <div class="result-box" id="clientResult"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🔵 自分用ブロック</div>
+      <div class="form-row">
+        <div class="form-group" style="margin-bottom:0"><label>種類</label>
+          <select id="blockReason">
+            <option>💪 自分のトレーニング</option>
+            <option>☕ 休憩</option>
+            <option>🍱 ランチ</option>
+            <option>📋 準備・片付け</option>
+            <option>🔒 プライベート</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0"><label>日付</label><input type="date" id="blockDate"></div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="form-row">
+        <div class="form-group" style="margin-bottom:0"><label>開始時間</label><input type="time" id="blockStart" step="1800"></div>
+        <div class="form-group" style="margin-bottom:0"><label>終了時間</label><input type="time" id="blockEnd" step="1800"></div>
+      </div>
+      <div style="height:14px"></div>
+      <button class="block-btn-add" id="addBlockBtn" onclick="addBlockEvent()">ブロックをカレンダーに追加</button>
+      <div class="result-box" id="blockResult"></div>
+    </div>
+  </div>
+</div>
+<script>
+const CLIENT_ID = '662362155457-g088321dp0h915th76tri0nb6d5ej9s2.apps.googleusercontent.com';
+const SCOPES = 'https://www.googleapis.com/auth/calendar';
+const MAX_CLIENTS = 4;
+const TRAIN_MINUTES = 90;
+let tokenClient = null;
+let accessToken = null;
+window.onload = () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('clientDate').value = today;
+  document.getElementById('blockDate').value = today;
+  document.getElementById('checkDate').value = today;
+  document.getElementById('clientStart').value = '10:00';
+  document.getElementById('clientEnd').value = '11:00';
+  document.getElementById('blockStart').value = '12:00';
+  document.getElementById('blockEnd').value = '13:00';
+  google.accounts.id.initialize({ client_id: CLIENT_ID });
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPES,
+    callback: (resp) => {
+      if (resp.error) { alert('ログインエラー: ' + resp.error); return; }
+      accessToken = resp.access_token;
+      sessionStorage.setItem('gcal_token', accessToken);
+      onSignedIn();
+    }
+  });
+  const saved = sessionStorage.getItem('gcal_token');
+  if (saved) { accessToken = saved; onSignedIn(); }
+};
+function signIn() { tokenClient.requestAccessToken(); }
+function signOut() {
+  accessToken = null; sessionStorage.removeItem('gcal_token');
+  document.getElementById('signInBtn').style.display = 'block';
+  document.getElementById('signOutBtn').style.display = 'none';
+  document.getElementById('authStatus').textContent = '未ログイン';
+  document.getElementById('authStatus').className = 'auth-status';
+  document.getElementById('loginRequired').style.display = 'block';
+  document.getElementById('mainContent').style.display = 'none';
+}
+function onSignedIn() {
+  document.getElementById('signInBtn').style.display = 'none';
+  document.getElementById('signOutBtn').style.display = 'block';
+  document.getElementById('authStatus').textContent = '✅ ログイン中';
+  document.getElementById('authStatus').className = 'auth-status ok';
+  document.getElementById('loginRequired').style.display = 'none';
+  document.getElementById('mainContent').style.display = 'block';
+}
+async function gcalGet(url) {
+  const resp = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!resp.ok) throw new Error(`API Error ${resp.status}`);
+  return resp.json();
+}
+async function gcalPost(url, body) {
+  const resp = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!resp.ok) { const err = await resp.json(); throw new Error(err.error?.message || `API Error ${resp.status}`); }
+  return resp.json();
+}
+async function getEventsForDate(dateStr) {
+  const start = `${dateStr}T00:00:00+09:00`;
+  const end = `${dateStr}T23:59:59+09:00`;
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(start)}&timeMax=${encodeURIComponent(end)}&singleEvents=true&orderBy=startTime`;
+  const data = await gcalGet(url);
+  return data.items || [];
+}
+function t2m(t) { const [h,m] = t.split(':').map(Number); return h*60+m; }
+function hasTimeConflict(events, startStr, endStr) {
+  const ns = t2m(startStr), ne = t2m(endStr);
+  for (const ev of events) {
+    if (!ev.start?.dateTime) continue;
+    const es = t2m(ev.start.dateTime.substring(11,16));
+    const ee = t2m(ev.end.dateTime.substring(11,16));
+    if (ns < ee && ne > es) return ev;
+  }
+  return null;
+}
+function countClientEvents(events) {
+  return events.filter(ev => {
+    const s = ev.summary || '';
+    return !['💪','☕','🍱','📋','🔒'].some(e => s.startsWith(e)) && ev.start?.dateTime;
+  }).length;
+}
+function getTotalMinutesForType(events, emoji) {
+  let total = 0;
+  for (const ev of events) {
+    if ((ev.summary||'').startsWith(emoji) && ev.start?.dateTime) {
+      total += t2m(ev.end.dateTime.substring(11,16)) - t2m(ev.start.dateTime.substring(11,16));
+    }
+  }
+  return total;
+}
+async function checkDay() {
+  const dateStr = document.getElementById('checkDate').value;
+  if (!dateStr) return;
+  const div = document.getElementById('dayResult');
+  div.innerHTML = '<div class="result-box info" style="display:block">⏳ 読み込み中...</div>';
+  try {
+    const events = await getEventsForDate(dateStr);
+    const clientCount = countClientEvents(events);
+    const trainMins = getTotalMinutesForType(events, '💪');
+    const lunchMins = getTotalMinutesForType(events, '🍱') + getTotalMinutesForType(events, '☕');
+    const badgeCls = clientCount >= MAX_CLIENTS ? 'full' : '';
+    let html = `<div style="margin-bottom:8px;font-size:13px;font-weight:700;">クライアント：<span class="count-badge ${badgeCls}">${clientCount}/${MAX_CLIENTS}件</span>　トレーニング：${trainMins}分　ランチ：${lunchMins}分</div>`;
+    const clientEvs = events.filter(ev => !['💪','☕','🍱','📋','🔒'].some(e => (ev.summary||'').startsWith(e)) && ev.start?.dateTime);
+    const blockEvs = events.filter(ev => ['💪','☕','🍱','📋','🔒'].some(e => (ev.summary||'').startsWith(e)) && ev.start?.dateTime);
+    if (clientEvs.length) html += clientEvs.map(ev => `<div class="sch-item"><span class="sch-time">${ev.start.dateTime.substring(11,16)}〜${ev.end.dateTime.substring(11,16)}</span><span class="sch-name">${ev.summary}</span></div>`).join('');
+    if (blockEvs.length) html += blockEvs.map(ev => `<div class="sch-item" style="border-left-color:#2563eb;opacity:0.7"><span class="sch-time">${ev.start.dateTime.substring(11,16)}〜${ev.end.dateTime.substring(11,16)}</span><span class="sch-name" style="color:var(--muted)">${ev.summary}</span></div>`).join('');
+    if (!events.length) html += '<div style="color:var(--muted);font-size:13px;padding:8px 0">この日はまだ予定がありません</div>';
+    div.innerHTML = `<div class="schedule-list">${html}</div>`;
+  } catch(e) { div.innerHTML = `<div class="result-box ng" style="display:block">❌ 取得エラー：${e.message}</div>`; }
+}
+async function addClientEvent() {
+  const name = document.getElementById('clientName').value.trim();
+  const memo = document.getElementById('clientMemo').value.trim();
+  const dateStr = document.getElementById('clientDate').value;
+  const startT = document.getElementById('clientStart').value;
+  const endT = document.getElementById('clientEnd').value;
+  const resultDiv = document.getElementById('clientResult');
+  if (!name||!dateStr||!startT||!endT) { showResult(resultDiv,'ng','⚠️ 名前・日付・時間を入力してください'); return; }
+  if (t2m(startT)>=t2m(endT)) { showResult(resultDiv,'ng','⚠️ 終了時間は開始より後にしてください'); return; }
+  const btn = document.getElementById('addClientBtn');
+  btn.innerHTML = '<span class="spinner"></span>チェック中...'; btn.disabled = true;
+  try {
+    const events = await getEventsForDate(dateStr);
+    if (countClientEvents(events) >= MAX_CLIENTS) { showResult(resultDiv,'ng',`❌ この日はすでに${MAX_CLIENTS}件の予約が入っています`); return; }
+    const conflict = hasTimeConflict(events, startT, endT);
+    if (conflict) { showResult(resultDiv,'ng',`❌「${conflict.summary}」と時間が重複しています（${conflict.start.dateTime.substring(11,16)}〜${conflict.end.dateTime.substring(11,16)}）`); return; }
+    const trainMins = getTotalMinutesForType(events, '💪');
+    const title = memo ? `${name}　${memo}` : name;
+    await gcalPost(`https://www.googleapis.com/calendar/v3/calendars/primary/events`, {
+      summary: title,
+      start: { dateTime: `${dateStr}T${startT}:00+09:00`, timeZone: 'Asia/Tokyo' },
+      end: { dateTime: `${dateStr}T${endT}:00+09:00`, timeZone: 'Asia/Tokyo' },
+      colorId: '6'
+    });
+    const warn = trainMins < TRAIN_MINUTES ? `\n⚠️ トレーニング時間がまだ${trainMins}分です。ブロックも忘れずに！` : '';
+    showResult(resultDiv,'ok',`✅ Googleカレンダーに追加しました！\n${name} / ${dateStr} ${startT}〜${endT}${warn}`);
+    document.getElementById('clientName').value = '';
+    document.getElementById('clientMemo').value = '';
+    document.getElementById('checkDate').value = dateStr;
+    checkDay();
+  } catch(e) { showResult(resultDiv,'ng',`❌ エラー：${e.message}`); }
+  finally { btn.innerHTML = 'Googleカレンダーに追加'; btn.disabled = false; }
+}
+async function addBlockEvent() {
+  const reason = document.getElementById('blockReason').value;
+  const dateStr = document.getElementById('blockDate').value;
+  const startT = document.getElementById('blockStart').value;
+  const endT = document.getElementById('blockEnd').value;
+  const resultDiv = document.getElementById('blockResult');
+  if (!dateStr||!startT||!endT) { showResult(resultDiv,'ng','⚠️ 日付と時間を入力してください'); return; }
+  if (t2m(startT)>=t2m(endT)) { showResult(resultDiv,'ng','⚠️ 終了時間は開始より後にしてください'); return; }
+  const btn = document.getElementById('addBlockBtn');
+  btn.textContent = '確認中...'; btn.disabled = true;
+  try {
+    const events = await getEventsForDate(dateStr);
+    const conflict = hasTimeConflict(events, startT, endT);
+    if (conflict) { showResult(resultDiv,'ng',`❌「${conflict.summary}」と時間が重複しています`); return; }
+    await gcalPost(`https://www.googleapis.com/calendar/v3/calendars/primary/events`, {
+      summary: reason,
+      start: { dateTime: `${dateStr}T${startT}:00+09:00`, timeZone: 'Asia/Tokyo' },
+      end: { dateTime: `${dateStr}T${endT}:00+09:00`, timeZone: 'Asia/Tokyo' },
+      colorId: '9'
+    });
+    showResult(resultDiv,'ok',`✅ ブロックを追加しました！\n${reason} / ${dateStr} ${startT}〜${endT}`);
+    document.getElementById('checkDate').value = dateStr;
+    checkDay();
+  } catch(e) { showResult(resultDiv,'ng',`❌ エラー：${e.message}`); }
+  finally { btn.textContent = 'ブロックをカレンダーに追加'; btn.disabled = false; }
+}
+function showResult(div, type, msg) {
+  div.className = `result-box ${type}`; div.style.display = 'block'; div.textContent = msg;
+}
+</script>
+</body>
+</html>
